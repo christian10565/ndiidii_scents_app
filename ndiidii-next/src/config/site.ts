@@ -9,8 +9,8 @@
 // All true = identical to the mockup. Set to false to remove them from the site.
 export const FEATURES = {
   subscription: true, // nav link + "Never Run Out of Signature" section + footer link
-  wishlist: true, // hearts on product cards, header heart, footer link
-  account: true, // header account icon, footer "My Orders / Account" links
+  wishlist: false, // hearts on product cards, header heart, footer link
+  account: false, // header account icon, footer "My Orders / Account" links
   guide: true, // nav link + footer link
   affiliate: true, // footer link
   requestPerfume: true, // footer link
@@ -41,6 +41,7 @@ export const NAV = [
   { label: 'Perfume Collection Builder', to: '/collection-builder' },
   { label: 'Oil Collection Builder', to: '/collection-builder/oils' },
   { label: 'Discovery Sets', to: '/discovery-sets' },
+  { label: 'Gift Cards', to: '/gift-cards' },
 ];
 
 // Hero background lives at /public/images/hero.png (from the Home mockup).
@@ -62,8 +63,8 @@ export const SHOP = {
   brandsShown: 12, // brands listed in the filter before "View All Brands, A–Z"
   collections: [
     { label: 'Curated Discovery Sets', to: '/discovery-sets' },
-    { label: 'Perfume Oils', to: '/oils' },
-    { label: 'Occasion', to: '/shop?collection=occasion', hidden: true },
+    { label: 'Perfume Oils', to: '/collection-builder/oils' },
+    { label: 'Gender', to: '/shop', hidden: true },
     { label: 'Notes', to: '/shop?collection=notes', hidden: true },
   ],
 };
@@ -125,8 +126,8 @@ export const SUBSCRIPTION_PLANS = [
 
 export const COLLECTIONS = [
   { title: 'Curated Discovery Sets', text: 'A guided first step into the Ndiidii wardrobe.', to: '/discovery-sets', image: '/images/collection-discovery.jpg' },
-  { title: 'Perfume Oils', text: 'Alcohol-free, skin-warm, and long-wearing.', to: '/oils', image: '/images/collection-oils.jpg' },
-  { title: 'Occasion', text: 'Daytime, evening, and everything worth a second spritz.', to: '/shop?collection=occasion', image: '/images/collection-occasion.jpg' },
+  { title: 'Perfume Oils', text: 'Alcohol-free, skin-warm, and long-wearing.', to: '/collection-builder/oils', image: '/images/collection-oils.jpg' },
+  { title: 'Gender', text: 'Masculine, feminine, and everything in between.', to: '/shop', image: '/images/collection-occasion.jpg' },
   { title: 'Notes', text: 'Explore by the notes you already love.', to: '/shop?collection=notes', image: '/images/collection-notes.jpg' },
 ];
 
@@ -151,9 +152,9 @@ export const FOOTER = {
   blurb:
     'Middle Eastern perfume decants, curated by tier and built one collection at a time. Quiet luxury, poured exactly.',
   socials: [
-    { label: 'Instagram', href: 'https://instagram.com/', icon: 'instagram' },
-    { label: 'X', href: 'https://x.com/', icon: 'x' },
-    { label: 'WhatsApp', href: 'https://wa.me/', icon: 'whatsapp' },
+    { label: 'Instagram', href: 'https://instagram.com/Ndiidiiscents', icon: 'instagram' },
+    { label: 'TikTok', href: 'https://tiktok.com/@Ndiidiiscents', icon: 'tiktok' },
+    { label: 'YouTube', href: 'https://youtube.com/@Ndiidiiscents', icon: 'youtube' },
   ],
   columns: [
     {
@@ -162,7 +163,24 @@ export const FOOTER = {
         { label: 'All Scents', to: '/shop' },
         { label: 'Perfume Collection Builder', to: '/collection-builder' },
         { label: 'Oil Collection Builder', to: '/collection-builder/oils' },
+        { label: 'Discovery Sets', to: '/discovery-sets' },
         { label: 'Gift Cards', to: '/gift-cards' },
+      ],
+    },
+    {
+      title: 'Company',
+      links: [
+        { label: 'About', to: '/about' },
+        { label: 'Contact', to: '/contact' },
+        { label: 'FAQ', to: '/faq' },
+      ],
+    },
+    {
+      title: 'Support',
+      links: [
+        { label: 'Shipping & Delivery', to: '/shipping' },
+        { label: 'Terms & Conditions', to: '/terms' },
+        { label: 'Privacy Policy', to: '/privacy' },
       ],
     },
   ],

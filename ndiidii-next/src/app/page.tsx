@@ -17,9 +17,9 @@ export default function HomePage() {
       <NewInStore />
       <HowItWorks />
       <TierShowcase />
-      {/* <GiftCardBanner />
-      {FEATURES.subscription && <SubscriptionClub />}
-      <FeaturedCollections /> */}
+      <GiftCardBanner />
+      {/* {FEATURES.subscription && <SubscriptionClub />} */}
+      <FeaturedCollections />
       <LogoCarousel />
     </>
   );

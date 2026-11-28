@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { FOOTER } from '@/config/site';
-import { InstagramIcon, WhatsappIcon, XIcon } from './Icons';
+import { InstagramIcon, TiktokIcon, YoutubeIcon } from './Icons';
 import Year from './Year';
-import NewsletterForm from './NewsletterForm';
 
-const SOCIAL_ICONS = { instagram: InstagramIcon, x: XIcon, whatsapp: WhatsappIcon };
+const SOCIAL_ICONS = { instagram: InstagramIcon, tiktok: TiktokIcon, youtube: YoutubeIcon };
 
 export default function Footer() {
   return (
@@ -39,11 +38,6 @@ export default function Footer() {
           </nav>
         ))}
 
-        <div>
-          <h3 className="footer__title">Newsletter</h3>
-          <p className="footer__news-text">New pours, first.</p>
-          <NewsletterForm />
-        </div>
       </div>
 
       <div className="container">

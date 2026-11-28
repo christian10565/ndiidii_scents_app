@@ -8,6 +8,7 @@ import {
   BOX_SIZE,
   OIL_FORMATS,
   OIL_TYPE_LABELS,
+  SHOW_PRICES,
   oilSetPrice,
   type OilFormat,
 } from '@/lib/store.config';
@@ -202,7 +203,6 @@ export function OilBuilderShell({
                 className={`ob-size ${format === f.value ? 'is-active' : ''}`}
                 onClick={() => setFormat(f.value)}
               >
-                <span className="ob-size__dot" aria-hidden="true" />
                 <span className="ob-size__label">{f.label}</span>
               </button>
             ))}
@@ -344,10 +344,12 @@ export function OilBuilderShell({
               })}
             </div>
 
-            <div className="yourset__total">
-              <span>Total</span>
-              <strong className="serif">{formatNaira(price)}</strong>
-            </div>
+            {SHOW_PRICES && (
+              <div className="yourset__total">
+                <span>Total</span>
+                <strong className="serif">{formatNaira(price)}</strong>
+              </div>
+            )}
 
             <label className="yourset__qty">
               <span>Quantity</span>
@@ -380,11 +382,9 @@ export function OilBuilderShell({
               {full ? 'Add Oil Set to Cart' : `Pick ${Math.max(0, BOX_SIZE - totalPicked)} More`}
             </button>
 
-            {justAdded && (
-              <button type="button" className="ob-cta-checkout" onClick={() => router.push('/checkout')}>
-                Continue to Checkout
-              </button>
-            )}
+            <button type="button" className="ob-cta-checkout" onClick={() => router.push('/checkout')}>
+              Go to Checkout
+            </button>
           </div>
         </aside>
       </div>
