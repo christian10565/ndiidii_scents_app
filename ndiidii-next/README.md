@@ -32,12 +32,17 @@ checkout. Discovery sets stay separate, complete-only entries.
 - Newsletter (subscriber capture; sending deferred until an email provider is chosen)
 - Wishlist (hearts on cards + PDPs, header count, `/wishlist` page)
 - Cross-sells ("You may also like" rails on product pages)
+- Similar scents (note-match rail on perfume pages)
 - Request-a-perfume (public form + admin Requests screen)
+- Scent Quiz (multi-step quiz → recommendations; placeholder questions)
+- Affiliate links (referral tracking + commission ledger; payouts client-side)
+- WhatsApp chat (floating button, needs the client's number)
 - Admin dashboard (products, categories, CSV import, orders, customers, discounts, gift cards, blog, newsletter, requests, analytics)
 
 **Not built yet** (deferred — scope and prices in `docs/PRICING-EXTRAS.md`)
 - Email sending (receipts, password reset, gift-card code delivery) — blocked on provider choice
-- Affiliate · Scent Quiz · order tracking · WhatsApp
+- Order tracking — conditional on the delivery partner's API
+- Affiliate payouts — bank rails + KYC are client-side
 
 ## Run it
 

@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/admin/import', label: 'Import' },
   { href: '/admin/orders', label: 'Orders' },
   { href: '/admin/customers', label: 'Customers' },
+  { href: '/admin/affiliates', label: 'Affiliates' },
   { href: '/admin/discounts', label: 'Discounts' },
   { href: '/admin/gift-cards', label: 'Gift cards' },
   { href: '/admin/blog', label: 'Blog' },

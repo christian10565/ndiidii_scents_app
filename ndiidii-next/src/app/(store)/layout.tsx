@@ -1,6 +1,8 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AnnouncementBar from '@/components/AnnouncementBar';
+import WhatsAppButton from '@/components/WhatsAppButton';
+import ReferralCapture from '@/components/ReferralCapture';
 import { CartProvider } from '@/lib/cart';
 import { WishlistProvider } from '@/lib/wishlist';
 import { Suspense } from 'react';
@@ -19,6 +21,8 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         </Suspense>
         <main>{children}</main>
         <Footer />
+        <WhatsAppButton />
+        <ReferralCapture />
       </WishlistProvider>
     </CartProvider>
   );

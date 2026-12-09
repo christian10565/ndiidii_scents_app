@@ -9,6 +9,10 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ndiidii.com').replace(/\/+$/, '');
 export const SITE_NAME = 'Ndiidii Scents';
 
+// WhatsApp live-chat. Set NEXT_PUBLIC_WHATSAPP to the full international number
+// (no +, e.g. 2348012345678). Empty hides the floating button.
+export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP ?? '').trim();
+
 // Sections/links drawn in the mockup that are outside the agreed scope.
 // All true = identical to the mockup. Set to false to remove them from the site.
 export const FEATURES = {
@@ -177,6 +181,7 @@ export const FOOTER = {
       links: [
         { label: 'About', to: '/about' },
         { label: 'Contact', to: '/contact' },
+        { label: 'Scent Quiz', to: '/scent-quiz' },
         { label: 'Request a Perfume', to: '/request-perfume' },
         { label: 'Blog', to: '/blog' },
         { label: 'FAQ', to: '/faq' },

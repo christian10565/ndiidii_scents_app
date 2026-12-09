@@ -9,7 +9,7 @@ import { getPerfume, getPerfumes } from '@/lib/catalog';
 import PerfumeBuyPanel from '@/components/PerfumeBuyPanel';
 import RelatedRail from '@/components/RelatedRail';
 import WishlistButton from '@/components/WishlistButton';
-import { relatedPerfumes } from '@/lib/related';
+import { relatedPerfumes, relatedByNotes } from '@/lib/related';
 
 /**
  * Statically generated: every perfume slug known to the catalogue at build time
@@ -63,7 +63,9 @@ async function PerfumeBody({ params }: { params: Promise<{ slug: string }> }) {
 
   const notes = [p.notes.top, p.notes.heart, p.notes.base].filter(Boolean);
   const decantPrice = p.tier !== null ? TIER_BOX_PRICE_NGN[p.tier] : null;
-  const related = relatedPerfumes(p, await getPerfumes());
+  const perfumes = await getPerfumes();
+  const related = relatedPerfumes(p, perfumes);
+  const similar = relatedByNotes(p, perfumes);
 
   return (
     <>
@@ -170,6 +172,7 @@ async function PerfumeBody({ params }: { params: Promise<{ slug: string }> }) {
     </div>
 
       <RelatedRail perfumes={related} />
+      <RelatedRail title="Similar scents" perfumes={similar} />
     </>
   );
 }

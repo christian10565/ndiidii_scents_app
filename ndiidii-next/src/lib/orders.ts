@@ -13,6 +13,7 @@ import { orders, orderItems } from '../db/schema';
 import { totalsOf, type QuoteLine } from './quote';
 import { isLive, verifyTransaction, refundTransaction } from './paystack';
 import { refundGiftCard } from './giftcard';
+import { recordReferral } from './affiliates';
 
 export const isConfigured = (): boolean => Boolean(process.env.DATABASE_URL);
 
@@ -59,6 +60,7 @@ export interface PendingOrder {
   couponCode?: string;
   siteDiscount?: number;
   siteDiscountLabel?: string;
+  referralCode?: string;
   method: 'paystack' | 'giftcard' | 'mixed';
 }
 
@@ -85,6 +87,7 @@ export async function savePendingOrder(order: PendingOrder): Promise<void> {
       couponCode: order.couponCode ?? null,
       siteDiscount: order.siteDiscount ?? 0,
       siteDiscountLabel: order.siteDiscountLabel ?? null,
+      referralCode: order.referralCode ?? null,
       deliveryName: order.delivery?.name ?? null,
       deliveryPhone: order.delivery?.phone ?? null,
       deliveryAddress: order.delivery?.address ?? null,
@@ -161,6 +164,17 @@ export async function finalizeOrder(
   }
 
   await db.update(orders).set({ status: 'paid', amountCharged }).where(eq(orders.id, order.id));
+
+  // Attribute the sale to a referring affiliate (best-effort — a failed referral
+  // write must never fail the order).
+  if (order.referralCode) {
+    try {
+      await recordReferral(order.referralCode, ref, order.grandTotal);
+    } catch {
+      /* ignore */
+    }
+  }
+
   return { ok: true, recorded: true };
 }
 

@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
   }
 
   const d = body.delivery ?? {};
+  // Referral attribution — the ?ref= cookie set by <ReferralCapture>.
+  const referralCode = req.cookies.get('ndiidii_ref')?.value?.trim() || undefined;
   const reference = `ndiidii-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   // ---- Discounts (site-wide first, then coupon) — before gift card + payment ----
@@ -149,6 +151,7 @@ export async function POST(req: NextRequest) {
         couponCode: couponCode ?? undefined,
         siteDiscount,
         siteDiscountLabel: siteDiscountLabel ?? undefined,
+        referralCode,
         method,
       });
     } catch {

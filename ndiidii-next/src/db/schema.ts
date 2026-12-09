@@ -124,6 +124,7 @@ export const orders = pgTable(
     giftCardCode: text('gift_card_code'),
     discount: integer('discount').notNull().default(0),
     couponCode: text('coupon_code'),
+    referralCode: text('referral_code'),
     siteDiscount: integer('site_discount').notNull().default(0),
     siteDiscountLabel: text('site_discount_label'),
     deliveryName: text('delivery_name'),
@@ -266,6 +267,33 @@ export const siteDiscount = pgTable('site_discount', {
   label: text('label'),
   expiresAt: timestamp('expires_at'),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+/* ------------------------------------------------------------------ *
+ * Affiliates — referral tracking. Payout rails are client-side; this is
+ * the attribution + commission ledger only.
+ * ------------------------------------------------------------------ */
+
+export const affiliates = pgTable('affiliates', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  email: text('email'),
+  commissionRate: integer('commission_rate').notNull().default(10), // percent
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const referrals = pgTable('referrals', {
+  id: serial('id').primaryKey(),
+  affiliateId: integer('affiliate_id')
+    .notNull()
+    .references(() => affiliates.id, { onDelete: 'cascade' }),
+  orderRef: text('order_ref').notNull(),
+  orderTotal: integer('order_total').notNull(),
+  commission: integer('commission').notNull(),
+  status: text('status').notNull().default('pending'), // 'pending' | 'paid'
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 /* ------------------------------------------------------------------ *
