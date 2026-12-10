@@ -9,9 +9,9 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ndiidii.com').replace(/\/+$/, '');
 export const SITE_NAME = 'Ndiidii Scents';
 
-// WhatsApp live-chat. Set NEXT_PUBLIC_WHATSAPP to the full international number
-// (no +, e.g. 2348012345678). Empty hides the floating button.
-export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP ?? '').trim();
+// WhatsApp live-chat. Set NEXT_PUBLIC_WHATSAPP to override (any format — the
+// non-digits are stripped). Empty hides the floating button.
+export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP ?? '2348035816161').replace(/[^\d]/g, '');
 
 // Sections/links drawn in the mockup that are outside the agreed scope.
 // All true = identical to the mockup. Set to false to remove them from the site.
