@@ -102,3 +102,23 @@
   margin: 0;
   font-size: 24px;
 }
+
+/* ---- Google sign-in (auth) ---- */
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  color: var(--slate);
+  font-size: 12px;
+}
+.auth__divider::before,
+.auth__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-light, #e6e4de);
+}
+.auth__google {
+  width: 100%;
+}

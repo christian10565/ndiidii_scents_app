@@ -38,6 +38,19 @@ export default function LoginPage() {
     }
   }
 
+  const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_ENABLED === 'true';
+
+  async function googleSignIn() {
+    setBusy(true);
+    setError(null);
+    try {
+      await authClient.signIn.social({ provider: 'google', callbackURL: '/account' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sign in with Google');
+      setBusy(false);
+    }
+  }
+
   const canSubmit = email && password && (mode === 'signin' || name);
 
   return (
@@ -66,6 +79,17 @@ export default function LoginPage() {
             {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
         </form>
+
+        {googleEnabled && (
+          <>
+            <div className="auth__divider">
+              <span>or</span>
+            </div>
+            <button className="btn btn--white auth__google" type="button" onClick={googleSignIn} disabled={busy}>
+              Continue with Google
+            </button>
+          </>
+        )}
 
         <button
           className="auth__switch"
