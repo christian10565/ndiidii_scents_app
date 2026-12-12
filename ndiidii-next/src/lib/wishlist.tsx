@@ -91,7 +91,13 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
           setItems([]);
         }
       } else if (!cancelled) {
-        setItems(guest);
+        // Signed out: the wishlist is account-tied, so start empty (no guest persistence).
+        setItems([]);
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          /* non-fatal */
+        }
       }
       if (!cancelled) setHydrated(true);
     })();
