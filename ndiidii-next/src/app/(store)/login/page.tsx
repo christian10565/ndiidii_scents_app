@@ -72,7 +72,7 @@ export default function LoginPage() {
           </label>
           <label className="auth__field">
             <span>Password</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} maxLength={128} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
           </label>
           {error && <p className="auth__error">{error}</p>}
           <button className="btn btn--dark" type="submit" disabled={busy || !canSubmit}>

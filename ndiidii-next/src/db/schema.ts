@@ -343,7 +343,9 @@ export const session = pgTable('session', {
   userId: text('user_id')
     .notNull()
     .references(() => user.id, { onDelete: 'cascade' }),
-});
+}, (table) => [
+  index('session_user_id_idx').on(table.userId),
+]);
 
 export const account = pgTable('account', {
   id: text('id').primaryKey(),
@@ -361,7 +363,10 @@ export const account = pgTable('account', {
   password: text('password'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
-});
+}, (table) => [
+  index('account_user_id_idx').on(table.userId),
+  index('account_provider_account_idx').on(table.providerId, table.accountId),
+]);
 
 export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
@@ -370,4 +375,6 @@ export const verification = pgTable('verification', {
   expiresAt: timestamp('expires_at').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
-});
+}, (table) => [
+  index('verification_identifier_idx').on(table.identifier),
+]);
