@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   serial,
   text,
@@ -294,6 +295,26 @@ export const referrals = pgTable('referrals', {
   commission: integer('commission').notNull(),
   status: text('status').notNull().default('pending'), // 'pending' | 'paid'
   createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+/* ------------------------------------------------------------------ *
+ * Per-user cart + wishlist (account-tied persistence; replaces localStorage)
+ * ------------------------------------------------------------------ */
+
+export const userCart = pgTable('user_cart', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  data: jsonb('data').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const userWishlist = pgTable('user_wishlist', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  data: jsonb('data').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
 /* ------------------------------------------------------------------ *

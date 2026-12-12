@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { authClient } from '@/lib/auth-client';
 
 /**
  * Saved-for-later list. Like the cart, it's localStorage-backed (no backend),
@@ -39,6 +40,16 @@ function load(): WishlistItem[] {
   }
 }
 
+function pushWishlistToServer(items: WishlistItem[]): void {
+  fetch('/api/me/wishlist', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: items }),
+  }).catch(() => {
+    /* best-effort */
+  });
+}
+
 export interface WishlistApi {
   items: WishlistItem[];
   has: (kind: WishlistKind, slug: string) => boolean;
@@ -51,13 +62,43 @@ export interface WishlistApi {
 const WishlistContext = createContext<WishlistApi | null>(null);
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
+  const session = authClient.useSession();
+  const userId = session.data?.user?.id ?? null;
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const prevUserId = useRef<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setItems(load());
-    setHydrated(true);
-  }, []);
+    if (session.isPending) return;
+    let cancelled = false;
+    (async () => {
+      const guest = load();
+      if (userId) {
+        let server: WishlistItem[] | null = null;
+        try {
+          const res = await fetch('/api/me/wishlist', { cache: 'no-store' });
+          if (res.ok) server = ((await res.json()).wishlist as WishlistItem[]) ?? null;
+        } catch {
+          /* fall back to guest */
+        }
+        if (server && server.length > 0) {
+          if (!cancelled) setItems(server);
+        } else if (guest.length > 0) {
+          if (!cancelled) setItems(guest);
+          pushWishlistToServer(guest);
+        } else if (!cancelled) {
+          setItems([]);
+        }
+      } else if (!cancelled) {
+        setItems(guest);
+      }
+      if (!cancelled) setHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, session.isPending]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -66,8 +107,25 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* storage full/blocked — non-fatal */
     }
+    if (userId) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => pushWishlistToServer(items), 400);
+    }
     window.dispatchEvent(new Event('ndiidii-wishlist-change'));
-  }, [items, hydrated]);
+  }, [items, hydrated, userId]);
+
+  useEffect(() => {
+    if (prevUserId.current && !userId) {
+      setItems([]);
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        /* non-fatal */
+      }
+      window.dispatchEvent(new Event('ndiidii-wishlist-change'));
+    }
+    prevUserId.current = userId;
+  }, [userId]);
 
   const toggle = useCallback((item: WishlistItem) => {
     setItems((s) => {
