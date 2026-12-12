@@ -22,7 +22,7 @@ export default function LoginPage() {
         mode === 'signup'
           ? await authClient.signUp.email({ email, password, name })
           : await authClient.signIn.email({ email, password });
-      if (res.error) throw new Error(res.error.message ?? 'Something went wrong');
+      if (res.error) throw new Error(res.error.message || 'Something went wrong');
       if (mode === 'signup') {
         // Clear the entries so a returning visitor starts from a blank form.
         setName('');
@@ -72,7 +72,7 @@ export default function LoginPage() {
           </label>
           <label className="auth__field">
             <span>Password</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} maxLength={128} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={mode === 'signup' ? 8 : undefined} maxLength={mode === 'signup' ? 128 : undefined} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
           </label>
           {error && <p className="auth__error">{error}</p>}
           <button className="btn btn--dark" type="submit" disabled={busy || !canSubmit}>
