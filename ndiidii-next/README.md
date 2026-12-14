@@ -5,10 +5,15 @@ Next.js 16 storefront for Middle Eastern perfume decants. Self-hosted **Postgres
 for accounts; **Paystack** for payments. The Google Sheet is a **seed source only** —
 everything is edited through the `/admin` dashboard.
 
-Cart state is line-based and lives in localStorage. A `line` is one complete set of
-`BOX_SIZE` (4) products. Builders keep in-progress picks in local state and only push a
-line once a set is complete, so a half-built set never exists in the cart and can't block
-checkout. Discovery sets stay separate, complete-only entries.
+Cart state is line-based. A `line` is one complete set of `BOX_SIZE` (4) products.
+Builders keep in-progress picks in local state and only push a line once a set is
+complete, so a half-built set never exists in the cart and can't block checkout.
+Discovery sets stay separate, complete-only entries.
+
+Cart + wishlist are **account-tied**: signed-in users persist to Postgres
+(`user_cart`/`user_wishlist`, via `GET`/`PUT /api/me/cart` + `/api/me/wishlist`); guests
+fall back to localStorage. The wishlist is account-only (empty when signed out); the
+cart keeps a guest fallback so guests can still check out.
 
 ## Stack
 
@@ -16,7 +21,7 @@ checkout. Discovery sets stay separate, complete-only entries.
 | --- | --- |
 | App | Next.js 16 (App Router, Turbopack, `cacheComponents`) |
 | Database | Postgres on the Hostinger VPS · Drizzle ORM · migrations in `drizzle/` |
-| Auth | Better Auth (email/password, Google-ready) |
+| Auth | Better Auth — email/password + Google OAuth, rate-limited, session cookie cache |
 | Payments | Paystack redirect flow — server-side pricing, webhook |
 | Images | Cloudinary (oils never render images — copyright rule) |
 
@@ -30,7 +35,7 @@ checkout. Discovery sets stay separate, complete-only entries.
 - Discounts & coupons — codes *and* a site-wide discount, with start/expiry dates
 - Blog (public + WYSIWYG admin editor)
 - Newsletter (subscriber capture; sending deferred until an email provider is chosen)
-- Wishlist (hearts on cards + PDPs, header count, `/wishlist` page)
+- Wishlist (hearts on cards + PDPs, header count, `/wishlist` page — account-tied, clears on sign-out)
 - Cross-sells ("You may also like" rails on product pages)
 - Similar scents (note-match rail on perfume pages)
 - Request-a-perfume (public form + admin Requests screen)
@@ -40,7 +45,8 @@ checkout. Discovery sets stay separate, complete-only entries.
 - Admin dashboard (products, categories, CSV import, orders, customers, discounts, gift cards, blog, newsletter, requests, analytics)
 
 **Not built yet** (deferred — scope and prices in `docs/PRICING-EXTRAS.md`)
-- Email sending (receipts, password reset, gift-card code delivery) — blocked on provider choice
+- Email sending (receipts, password reset, gift-card code delivery) — Mailtrap chosen, blocked on the client creating the account + verifying the domain
+- Email verification (`requireEmailVerification`) — deferred until email is wired
 - Order tracking — conditional on the delivery partner's API
 - Affiliate payouts — bank rails + KYC are client-side
 
@@ -58,7 +64,7 @@ npm run dev              # http://localhost:3000
 1. **Postgres** (local or the VPS) + `DATABASE_URL` in `.env`.
 2. `npm run db:migrate` — creates the schema.
 3. `npx tsx scripts/import-catalog.ts` — seeds the catalog from the Google Sheet (read-only, re-runs truncate + reset ids).
-4. `ADMIN_PASSWORD`, `BETTER_AUTH_SECRET`, `PAYSTACK_SECRET_KEY` in `.env`.
+4. `ADMIN_PASSWORD`, `BETTER_AUTH_SECRET`, `PAYSTACK_SECRET_KEY` in `.env` (plus `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `NEXT_PUBLIC_GOOGLE_ENABLED=true` for Google sign-in).
 
 The catalog is read through `src/lib/catalog.ts` → Drizzle, with the same `use cache` +
 `cacheTag('catalog')` + 5-minute revalidation + static-PDP contract it had on the sheet.

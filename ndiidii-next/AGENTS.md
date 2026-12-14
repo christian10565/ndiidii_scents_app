@@ -27,7 +27,7 @@ Next.js 16 storefront. Postgres (Drizzle) is the catalog + orders + gift cards; 
 - The curated tab's real name is `" Curated Discovery Sets"` (LEADING space). `resolveTab()` fuzzy-matches tab names from sheet metadata — use it, don't hardcode.
 - Product images rehosted on Cloudinary (cloud name `deejgpias`). `ProductImage` renders a bottle placeholder for missing images.
 - Image URLs are edited in the admin dashboard (`image_url` per perfume); oils never render images (copyright).
-- User accounts via Better Auth (email/password, Google-ready). Cart is still localStorage-backed (`src/lib/cart.tsx`).
+- User accounts via Better Auth (email/password + Google OAuth, rate-limited, session cookie cache). Cart + wishlist are account-tied (Postgres `user_cart`/`user_wishlist`, `/api/me/cart` + `/api/me/wishlist`); guests fall back to localStorage; the wishlist is empty when signed out.
 - Oils are read from the oils table only — `/oils/[slug]` serves `getOils()` and every other slug 404s (no fallback to `getPerfume()`; a perfume with no tier must never be sellable as an oil).
 
 ### Catalog metadata — edited in the admin dashboard
@@ -57,6 +57,9 @@ scripts (`list-perfume-gaps`, `derive-scent-profiles`, `write-perfume-batch`) ar
 - **Checkout gating**: `CheckoutClient` renders incomplete sets with `x/4` and disables payment until `canCheckout()` passes.
 - **Legacy migration**: `load()` reads old `drafts`/`oils` from localStorage and converts them into `lines` so existing carts still work.
 - **Controlled qty input**: store the raw string in state, parse to number only on use (avoids uncontrolled→controlled warning on empty input).
+- **Account-tied cart/wishlist**: the provider loads from `/api/me/<feature>` when signed in (promoting a non-empty guest state into an empty account), writes localStorage always (the header badge reads localStorage via `useSyncExternalStore`, NOT the context) plus a debounced PUT when signed in. Sign-out clears localStorage via a `prevUserId` ref flipping to null. The wishlist starts empty when signed out (account-only).
+- **Login `minLength` trap**: a `minLength` on the password input applies in BOTH sign-in and sign-up modes, so a wrong short password is blocked by native validation before submit — no "Invalid email or password" error. Gate it: `minLength={mode === 'signup' ? 8 : undefined}`.
+- **Auth hardening** (rate limit, session cookie cache, password policy, indexes) lives in `src/lib/auth.ts` + migration `0013`. Recipe: skill `nextjs-app-dev` → `references/better-auth-hardening.md`.
 - **Dynamic routes** reading the sheet use `export const instant = false` (can't prerender). Routes reading searchParams need a `<Suspense>` wrapper.
 - Build lint via standalone `tsc` is slow/noisy on Next's own .d.ts files — trust `next build`, not the standalone tsc.
 
@@ -86,10 +89,10 @@ scripts (`list-perfume-gaps`, `derive-scent-profiles`, `write-perfume-batch`) ar
 
 ### Database (Postgres + Drizzle — catalog migrated, sheet is now seed-only)
 - DIY backend (no Supabase). Local dev = PostgreSQL 18 (choco), `ndiidii` DB, `DATABASE_URL` in `.env` (gitignored).
-- `src/db/schema.ts` (21 tables: perfumes, oils, categories, curated_sets, curated_slots, orders, order_items, gift_cards, gift_card_redemptions, addresses, blog_posts, newsletter_subscribers, perfume_requests, coupons, site_discount, affiliates, referrals + Better Auth `user`/`session`/`account`/`verification`) + `src/db/index.ts` (lazy `getDb()`); migrations in `drizzle/`. Scripts: `npm run db:generate` / `db:migrate` / `db:studio`.
+- `src/db/schema.ts` (23 tables: perfumes, oils, categories, curated_sets, curated_slots, orders, order_items, gift_cards, gift_card_redemptions, addresses, blog_posts, newsletter_subscribers, perfume_requests, coupons, site_discount, affiliates, referrals, user_cart, user_wishlist + Better Auth `user`/`session`/`account`/`verification`) + `src/db/index.ts` (lazy `getDb()`); migrations in `drizzle/`. Scripts: `npm run db:generate` / `db:migrate` / `db:studio`.
 - **`catalog.ts` now reads Postgres** — same public getters, same `use cache` + `cacheTag('catalog')` + 5-min revalidate + static-PDP contract. Admin reads/writes Postgres via `src/lib/admin-db.ts` (replaces the deleted `admin-sheet.ts`). `snapshot.ts` deleted (the sheet-fallback is obsolete).
 - **The Google Sheet is now a SEED source only.** `scripts/import-catalog.ts` reads it read-only and re-imports products + curated sets (`TRUNCATE … RESTART IDENTITY` first, so re-imports reset ids). The enrichment scripts (`scripts/write-*.mjs`, `merge-into-sheet.mjs`) and `apps-script/sync-on-edit.gs` are now obsolete — the admin dashboard is the editor.
-- Done: catalog in Postgres, Better Auth (register/login + Google-ready), storefront `/login` + `/account`, orders + gift cards off Redis, coupons + site-wide discount, blog + newsletter + admin analytics, wishlist (localStorage), PDP cross-sell rails, request-a-perfume (public form + admin), categories + CSV import + customers (dashboard complete), scent quiz (placeholder), affiliate tracking + ledger, similar-scents rail, WhatsApp button. Remaining: email provider for verification/reset + gift-card delivery, order tracking (delivery-partner API), affiliate payouts (bank rails). VPS deploy adds `npm run db:migrate` before `pm2 restart ndiidii`.
+- Done: catalog in Postgres, Better Auth (register/login + Google OAuth + hardening), storefront `/login` + `/account`, orders + gift cards off Redis, coupons + site-wide discount, blog + newsletter + admin analytics, wishlist (account-tied), account-tied cart, PDP cross-sell rails, request-a-perfume (public form + admin), categories + CSV import + customers (dashboard complete), scent quiz (placeholder), affiliate tracking + ledger, similar-scents rail, WhatsApp button. Remaining: email wiring (Mailtrap chosen — client to create account + verify domain), email verification/reset, gift-card email delivery, order tracking (delivery-partner API), affiliate payouts (bank rails). VPS deploy adds `npm run db:migrate` before `pm2 restart ndiidii`.
 
 ### Conventions
 - Keep commit messages SHORT (user asks every time). **Ask before every `git push`** — never push autonomously.

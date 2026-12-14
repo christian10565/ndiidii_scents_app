@@ -4,7 +4,7 @@
 (the sheet handed over). This file mirrors it and adds only what a spreadsheet cannot hold:
 delivery order, hard dependencies, and the risks that cost money if mishandled.
 
-Dec 2026 · repo `dev` @ `604eb0f` · prices in Naira.
+Dec 2026 · repo `dev` @ `e12125d` · prices in Naira.
 
 ---
 
@@ -136,7 +136,7 @@ the customer *screens*. That split is what keeps #1 and #2 from being argued ove
 | | |
 |---|---|
 | **Domain** — the only mandatory spend, required for email sending | **₦15,000–₦25,000 / year** |
-| Email — receipts **and** newsletter, one vendor | Brevo free: 300/day, 100,000 contacts → ₦0 |
+| Email — receipts and newsletter | Mailtrap (chosen): 1,000/mo free → ₦0 |
 | Images | Cloudinary free, already live → ₦0 |
 | Backups | Backblaze B2, first 10GB free → ₦0 |
 | Search | Postgres full-text → ₦0 |
@@ -172,7 +172,7 @@ on the delivery partner's documentation and API being provided.
 | 5 | Discounts & coupons | codes + site-wide discount, with start/expiry dates |
 | 6 | Scent Quiz | multi-step quiz + recommendations — placeholder questions, client supplies copy |
 | 9 | Upsells & cross-sells | "You may also like" rails on perfume + oil PDPs (brand/tier/gender scoring) |
-| 10 | Wishlist | hearts on cards + PDPs, header count, `/wishlist` page |
+| 10 | Wishlist | hearts on cards + PDPs, header count, `/wishlist` page — account-tied (clears on sign-out) |
 | 11 | Request a perfume | public form + admin Requests screen |
 | 12 | Newsletter | capture + admin list — **sending deferred** (email provider) |
 | 13 | Related Products | "Similar scents" note-match rail on perfume PDPs |
@@ -185,6 +185,6 @@ on the delivery partner's documentation and API being provided.
 |---|---|---|---|
 | 3 | Affiliate payouts | — | bank rails + KYC (client) — tracking/ledger shipped |
 | 6 | Scent Quiz copy | — | client's questions + note mapping — quiz UI shipped |
-| 7 | Email notifications | 15,000 | blocked on provider (Resend/Brevo) |
+| 7 | Email notifications | 15,000 | Mailtrap chosen — blocked on client account + domain verification |
 | 8 | Order tracking | 15,000 | conditional on delivery-partner API |
 | 15 | WhatsApp number | — | client's WhatsApp number |
