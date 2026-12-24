@@ -14,6 +14,7 @@ import {
   UserIcon,
 } from './Icons';
 import CartBadge from './CartBadge';
+import WishlistBadge from './WishlistBadge';
 
 /** Text wordmark. Swap for the official logo file when you have it (the brand book forbids retyping it). */
 export function Wordmark() {
@@ -25,8 +26,7 @@ export function Wordmark() {
   );
 }
 
-// TODO(step 2): replace with the real counts from the cart / wishlist state.
-export default function Header({ cartCount = 0, wishlistCount = 0 }: { cartCount?: number; wishlistCount?: number }) {
+export default function Header() {
   const [open, setOpen] = useState(false);
   // Which top-level dropdown is expanded (mobile accordion). null = none.
   const [openSub, setOpenSub] = useState<string | null>(null);
@@ -114,9 +114,9 @@ export default function Header({ cartCount = 0, wishlistCount = 0 }: { cartCount
             <SearchIcon />
           </Link>
           {FEATURES.wishlist && (
-            <Link href="/wishlist" className="icon-btn" aria-label={`Wishlist, ${wishlistCount} items`}>
+            <Link href="/wishlist" className="icon-btn" aria-label="Wishlist">
               <HeartIcon />
-              <span className="icon-btn__badge">{wishlistCount}</span>
+              <WishlistBadge />
             </Link>
           )}
           {FEATURES.account && (
@@ -124,7 +124,7 @@ export default function Header({ cartCount = 0, wishlistCount = 0 }: { cartCount
               <UserIcon />
             </Link>
           )}
-          <Link href="/checkout" className="icon-btn" aria-label={`Cart, ${cartCount} items`}>
+          <Link href="/checkout" className="icon-btn" aria-label="Cart">
             <BagIcon />
             <CartBadge />
           </Link>

@@ -1,0 +1,61 @@
+/* ---- Request a perfume ---- */
+.request {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 0 80px;
+}
+.request__head {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.request__lead {
+  color: var(--slate);
+  margin: 0 auto;
+  max-width: 520px;
+}
+.rpf {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rpf__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rpf__field span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rpf__field input,
+.rpf__field textarea {
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  border-radius: 0;
+}
+.rpf__field input:focus,
+.rpf__field textarea:focus {
+  outline: 1px solid var(--oxblood);
+}
+.rpf__error {
+  color: #b00020;
+  margin: 0;
+}
+.rpf--done {
+  text-align: center;
+  padding: 24px 0;
+}
+.rpf--done h2 {
+  margin: 0 0 8px;
+}
+.rpf--done p {
+  color: var(--slate);
+  margin: 0 0 20px;
+}
+.rpf--done .btn {
+  display: inline-block;
+}

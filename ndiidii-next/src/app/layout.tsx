@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Amiri, Manrope } from 'next/font/google';
+import { SITE_NAME, SITE_URL } from '@/config/site';
 import '@/styles/tokens.css';
 import '@/styles/global.css';
 import '@/styles/home.css';
@@ -12,11 +13,13 @@ import '@/styles/search.css';
 import '@/styles/discovery.css';
 import '@/styles/giftcards.css';
 import '@/styles/pages.css';
-import Header from '@/components/Header';
-import Footer from '@/components/Footer';
-import AnnouncementBar from '@/components/AnnouncementBar';
-import { CartProvider } from '@/lib/cart';
-import { Suspense } from 'react';
+import '@/styles/auth.css';
+import '@/styles/account.css';
+import '@/styles/blog.css';
+import '@/styles/wishlist.css';
+import '@/styles/request.css';
+import '@/styles/admin-list.css';
+import '@/styles/features.css';
 
 const amiri = Amiri({
   subsets: ['latin'],
@@ -34,9 +37,19 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'Ndiidii Scents — Middle Eastern Perfume Decants',
   description:
     'Middle Eastern perfume decants, curated by tier and built one collection at a time. Quiet luxury, poured exactly.',
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    title: 'Ndiidii Scents — Middle Eastern Perfume Decants',
+    description:
+      'Middle Eastern perfume decants, curated by tier and built one collection at a time. Quiet luxury, poured exactly.',
+    url: SITE_URL,
+  },
+  twitter: { card: 'summary_large_image' },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
@@ -48,19 +61,15 @@ export const metadata: Metadata = {
   manifest: '/site.webmanifest',
 };
 
+/**
+ * Root layout: fonts + global CSS only. Storefront chrome (header, footer,
+ * cart) lives in `(store)/layout.tsx`; the admin dashboard has its own shell in
+ * `admin/(dashboard)/layout.tsx`, so neither leaks into the other.
+ */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${amiri.variable} ${manrope.variable}`}>
-      <body>
-        <CartProvider>
-          <AnnouncementBar />
-          <Suspense fallback={null}>
-            <Header />
-          </Suspense>
-          <main>{children}</main>
-          <Footer />
-        </CartProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

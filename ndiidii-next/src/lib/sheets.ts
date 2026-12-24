@@ -21,7 +21,7 @@ export const normaliseHeader = (h: string): string =>
 
 let sheetsClient: ReturnType<typeof google.sheets> | null = null;
 
-function client() {
+export function client() {
   if (sheetsClient) return sheetsClient;
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const key = process.env.GOOGLE_PRIVATE_KEY;

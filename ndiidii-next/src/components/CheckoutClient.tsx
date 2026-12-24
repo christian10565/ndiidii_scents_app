@@ -13,9 +13,10 @@ import {
   type Tier,
 } from '@/lib/store.config';
 import { formatNaira } from '@/lib/format';
-import { payloadFromCart, quoteFromCart, totalsOf } from '@/lib/quote';
+import { payloadFromCart, quoteFromCart, totalsOf, computeSiteDiscount, type SiteDiscountConfig } from '@/lib/quote';
 import ProductImage from '@/components/ProductImage';
 import Monogram from '@/components/Monogram';
+import { authClient } from '@/lib/auth-client';
 
 const TIER_LABEL: Record<Tier, string> = TIER_LABELS;
 
@@ -51,9 +52,11 @@ function LineNames({ slugs, catalog }: { slugs: string[]; catalog: { slug: strin
 export default function CheckoutClient({
   catalog,
   testMode = false,
+  siteDiscount = null,
 }: {
   catalog: { slug: string; name: string; imageUrl: string | null }[];
   testMode?: boolean;
+  siteDiscount?: SiteDiscountConfig | null;
 }) {
   const {
     lines,
@@ -74,6 +77,10 @@ export default function CheckoutClient({
   const [giftApplied, setGiftApplied] = useState<{ code: string; balance: number } | null>(null);
   const [giftChecking, setGiftChecking] = useState(false);
   const [giftError, setGiftError] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState('');
+  const [couponApplied, setCouponApplied] = useState<{ code: string; discount: number } | null>(null);
+  const [couponChecking, setCouponChecking] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [, setTick] = useState(0);
   useEffect(() => setHydrated(true), []);
@@ -95,12 +102,64 @@ export default function CheckoutClient({
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  // Auto-fill delivery details from the account: email from the session, the
+  // rest from the default saved address (falling back to the first one).
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const [autofilled, setAutofilled] = useState(false);
+  useEffect(() => {
+    if (autofilled || sessionPending) return;
+    let cancelled = false;
+    (async () => {
+      type Prefill = {
+        name?: string;
+        phone?: string;
+        address?: string;
+        city?: string | null;
+        state?: string | null;
+        isDefault?: boolean;
+      };
+      let addr: Prefill | null = null;
+      if (session) {
+        try {
+          const res = await fetch('/api/account/addresses');
+          if (res.ok) {
+            const data = await res.json();
+            const list = Array.isArray(data?.addresses) ? (data.addresses as Prefill[]) : [];
+            addr = list.find((a) => a.isDefault) ?? list[0] ?? null;
+          }
+        } catch {
+          /* offline — leave the form as-is */
+        }
+      }
+      if (cancelled) return;
+      const email = session?.user?.email ?? '';
+      setForm((f) => ({
+        name: f.name || addr?.name || '',
+        phone: f.phone || addr?.phone || '',
+        email: f.email || email,
+        address: f.address || addr?.address || '',
+        city: f.city || addr?.city || '',
+        state: f.state || addr?.state || '',
+        notes: f.notes,
+      }));
+      setAutofilled(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session, sessionPending, autofilled]);
+
   // Same math as the server (lib/quote.ts) — this is a preview, not the charge.
   const quoteLines = quoteFromCart(lines, bottles, discovery, {
     perfume: (tier) => `${tier !== null ? TIER_LABEL[tier] : 'Perfume'} · ${BOX_SIZE} decants`,
     oil: oilLabel,
   });
-  const totals = totalsOf(quoteLines);
+  const grossSubtotal = quoteLines.reduce((n, l) => n + l.qty * l.price, 0);
+  const siteExpired = siteDiscount?.expiresAt ? new Date(siteDiscount.expiresAt).getTime() < Date.now() : false;
+  const siteD = computeSiteDiscount(siteDiscount, grossSubtotal);
+  const siteDiscountAmount = siteD ? siteD.discount : 0;
+  const couponDiscount = couponApplied ? couponApplied.discount : 0;
+  const totals = totalsOf(quoteLines, siteDiscountAmount + couponDiscount);
   const giftCredit = giftApplied ? Math.min(giftApplied.balance, totals.grandTotal) : 0;
   const total = totals.grandTotal - giftCredit;
   const checkoutReady = canCheckout();
@@ -114,6 +173,20 @@ export default function CheckoutClient({
       </nav>
 
       <h1 className="serif checkout__title">Checkout</h1>
+
+      {siteDiscount?.active && !siteExpired && !isEmpty && (
+        <div className="csite">
+          {siteD ? (
+            <p className="csite__live">
+              🎉 {siteD.label} — {formatNaira(siteD.discount)} off, applied automatically.
+            </p>
+          ) : (
+            <p className="csite__hint">
+              {siteDiscount.label || 'A discount is live'}: {siteDiscount.type === 'percentage' ? `${siteDiscount.value}% off` : `${formatNaira(siteDiscount.value)} off`} orders over {formatNaira(siteDiscount.minSubtotal ?? 0)} — spend {formatNaira((siteDiscount.minSubtotal ?? 0) - grossSubtotal)} more to unlock.
+            </p>
+          )}
+        </div>
+      )}
 
       {isEmpty ? (
         <div className="checkout__empty">
@@ -290,9 +363,70 @@ export default function CheckoutClient({
               )}
             </div>
 
+            {/* Discount code */}
+            <div className="cgift">
+              {couponApplied ? (
+                <div className="cgift__applied">
+                  <span>
+                    Code <strong>{couponApplied.code}</strong> applied — {formatNaira(couponApplied.discount)} off
+                  </span>
+                  <button
+                    type="button"
+                    className="link-red"
+                    onClick={() => {
+                      setCouponApplied(null);
+                      setCouponCode('');
+                      setCouponError(null);
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="cgift__row">
+                  <input
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    placeholder="Discount code"
+                    aria-label="Discount code"
+                  />
+                  <button
+                    type="button"
+                    disabled={couponChecking || !couponCode.trim()}
+                    onClick={async () => {
+                      setCouponChecking(true);
+                      setCouponError(null);
+                      try {
+                        const res = await fetch('/api/coupons/apply', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ code: couponCode, subtotal: totals.subtotal }),
+                        });
+                        const json = await res.json();
+                        if (res.ok && json.ok) {
+                          setCouponApplied({ code: json.code, discount: json.discount });
+                        } else {
+                          setCouponError(json.error || 'Could not apply that code.');
+                        }
+                      } catch {
+                        setCouponError('Could not apply that code.');
+                      } finally {
+                        setCouponChecking(false);
+                      }
+                    }}
+                  >
+                    {couponChecking ? '…' : 'Apply'}
+                  </button>
+                </div>
+              )}
+              {couponError && <p className="cgift__error">{couponError}</p>}
+            </div>
+
             <div className="csummary">
               <p className="csummary__title eyebrow">Order Summary</p>
               <div className="csummary__row"><span>{totals.itemCount} item{totals.itemCount > 1 ? 's' : ''}</span><span>{formatNaira(totals.subtotal)}</span></div>
+              {siteD && <div className="csummary__row csummary__row--gift"><span>{siteD.label}</span><span>−{formatNaira(siteD.discount)}</span></div>}
+              {couponApplied && <div className="csummary__row csummary__row--gift"><span>Discount ({couponApplied.code})</span><span>−{formatNaira(couponApplied.discount)}</span></div>}
               <div className="csummary__row"><span>Shipping</span><span>{totals.shipping === 0 ? 'Free' : formatNaira(totals.shipping)}</span></div>
               <div className="csummary__row"><span>VAT (7.5%)</span><span>{formatNaira(totals.vat)}</span></div>
               {giftApplied && <div className="csummary__row csummary__row--gift"><span>Gift card</span><span>−{formatNaira(giftCredit)}</span></div>}
@@ -326,6 +460,7 @@ export default function CheckoutClient({
                         notes: form.notes,
                       },
                       giftCode: giftApplied?.code,
+                      couponCode: couponApplied?.code,
                     }),
                   });
                   const json = await res.json();

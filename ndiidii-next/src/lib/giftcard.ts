@@ -1,35 +1,19 @@
 /**
- * Gift cards — codes + balances in Vercel KV (Upstash Redis).
+ * Gift cards — codes + balances in Postgres (replaces Vercel KV / Upstash Redis).
  *
  * Model: a code is a bearer token. Whoever holds it can spend its balance.
- * No account/profile needed. Balances live in Redis with atomic DECRBY so a
- * code can't be double-spent.
+ * No account/profile needed. The balance is a single `gift_cards.balance` row;
+ * redemption is a conditional UPDATE (`... WHERE balance >= amount`) so two
+ * concurrent redemptions can't overspend — the same atomic guarantee Redis's
+ * DECRBY gave us, now enforced by Postgres row locking.
  *
- * Keys:
- *   gc:<CODE>:bal        -> string, remaining naira (atomic DECRBY target)
- *   gc:<CODE>:meta       -> hash { initial, createdAt, note }
- *   gc:<CODE>:log        -> list of redemption events (audit)
- *
- * Env: KV_REST_API_URL, KV_REST_API_TOKEN (Vercel KV / Upstash REST).
+ * Every redeem/refund is also appended to `gift_card_redemptions` (audit).
  */
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { getDb } from '../db';
+import { giftCards, giftCardRedemptions } from '../db/schema';
 
-const URL_ = process.env.KV_REST_API_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN;
-
-export const isConfigured = (): boolean => Boolean(URL_ && TOKEN);
-
-/** Run a Redis command via the Upstash REST command-array endpoint. */
-async function kv<T = unknown>(...args: (string | number)[]): Promise<T> {
-  if (!URL_ || !TOKEN) throw new Error('KV is not configured (missing KV_REST_API_URL / KV_REST_API_TOKEN)');
-  const res = await fetch(URL_, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args.map((a) => String(a))),
-  });
-  const json = await res.json();
-  if (json.error) throw new Error(json.error);
-  return json.result as T;
-}
+export const isConfigured = (): boolean => Boolean(process.env.DATABASE_URL);
 
 /** Alphabet without easily-confused chars (no O/0, I/1). */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -55,68 +39,68 @@ export interface GiftCard {
 
 /** Create a gift card with a starting balance. Returns the card incl. its code. */
 export async function createGiftCard(opts: { amountNaira: number; note?: string }): Promise<GiftCard> {
+  const db = getDb();
   let code = generateCode();
   for (let i = 0; i < 5; i++) {
-    const exists = await kv<number>('EXISTS', `gc:${code}:bal`);
-    if (!exists) break;
+    const exists = await db.select({ code: giftCards.code }).from(giftCards).where(eq(giftCards.code, code)).limit(1);
+    if (exists.length === 0) break;
     code = generateCode();
   }
-  const createdAt = new Date().toISOString();
-  await kv('SET', `gc:${code}:bal`, opts.amountNaira);
-  await kv('HSET', `gc:${code}:meta`, 'initial', opts.amountNaira, 'createdAt', createdAt, 'note', opts.note ?? '');
-  return { code, balance: opts.amountNaira, initial: opts.amountNaira, createdAt, note: opts.note };
+  const [row] = await db
+    .insert(giftCards)
+    .values({ code, balance: opts.amountNaira, initial: opts.amountNaira, note: opts.note ?? null })
+    .returning();
+  return { code: row.code, balance: row.balance, initial: row.initial, createdAt: row.createdAt.toISOString(), note: row.note ?? undefined };
 }
 
 /** Look up a gift card by code. Returns null if not found. */
 export async function getGiftCard(code: string): Promise<GiftCard | null> {
   const c = normalizeCode(code);
-  const bal = await kv<string | null>('GET', `gc:${c}:bal`);
-  if (bal === null) return null;
-  // Upstash HGETALL returns a flat [field, value, field, value, ...] array.
-  const flat = await kv<(string | null)[]>('HGETALL', `gc:${c}:meta`);
-  const meta: Record<string, string> = {};
-  if (Array.isArray(flat)) {
-    for (let i = 0; i < flat.length; i += 2) {
-      const key = flat[i];
-      if (key != null) meta[key] = String(flat[i + 1] ?? '');
-    }
-  }
-  return {
-    code: c,
-    balance: Number(bal),
-    initial: Number(meta.initial ?? bal),
-    createdAt: meta.createdAt ?? '',
-    note: meta.note || undefined,
-  };
+  const rows = await getDb().select().from(giftCards).where(eq(giftCards.code, c)).limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return { code: row.code, balance: row.balance, initial: row.initial, createdAt: row.createdAt.toISOString(), note: row.note ?? undefined };
 }
 
 /**
  * Atomically deduct `amountNaira` from a card and return the new balance.
- * Throws if the card is missing or has insufficient funds. DECRBY is atomic,
- * so concurrent redemptions can't overspend.
+ * Throws if the card is missing or has insufficient funds. The conditional
+ * UPDATE is a single atomic statement, so concurrent redemptions can't overspend.
  */
 export async function redeemGiftCard(code: string, amountNaira: number, meta?: { orderRef?: string }): Promise<number> {
   const c = normalizeCode(code);
-  const bal = await kv<string | null>('GET', `gc:${c}:bal`);
-  if (bal === null) throw new Error('Gift card not found');
-  if (Number(bal) < amountNaira) throw new Error('Insufficient gift card balance');
-  const newBalance = await kv<number>('DECRBY', `gc:${c}:bal`, amountNaira);
+  const db = getDb();
+  const updated = await db
+    .update(giftCards)
+    .set({ balance: sql`${giftCards.balance} - ${amountNaira}` })
+    .where(and(eq(giftCards.code, c), gte(giftCards.balance, amountNaira)))
+    .returning({ balance: giftCards.balance });
+  if (updated.length === 0) {
+    const exists = await db.select({ code: giftCards.code }).from(giftCards).where(eq(giftCards.code, c)).limit(1);
+    throw new Error(exists.length ? 'Insufficient gift card balance' : 'Gift card not found');
+  }
+  const newBalance = updated[0].balance;
   try {
-    await kv('LPUSH', `gc:${c}:log`, JSON.stringify({ amount: amountNaira, at: new Date().toISOString(), orderRef: meta?.orderRef ?? '' }));
+    await db.insert(giftCardRedemptions).values({ code: c, amount: amountNaira, orderRef: meta?.orderRef ?? null });
   } catch {
     /* audit log failure is non-fatal */
   }
   return newBalance;
 }
 
-/** Redeem a gift card only if the order is later cancelled/refunded. */
+/** Credit a gift card (used on order cancellation/refund). */
 export async function refundGiftCard(code: string, amountNaira: number): Promise<number> {
   const c = normalizeCode(code);
-  const bal = await kv<string | null>('GET', `gc:${c}:bal`);
-  if (bal === null) throw new Error('Gift card not found');
-  const newBalance = await kv<number>('INCRBY', `gc:${c}:bal`, amountNaira);
+  const db = getDb();
+  const updated = await db
+    .update(giftCards)
+    .set({ balance: sql`${giftCards.balance} + ${amountNaira}` })
+    .where(eq(giftCards.code, c))
+    .returning({ balance: giftCards.balance });
+  if (updated.length === 0) throw new Error('Gift card not found');
+  const newBalance = updated[0].balance;
   try {
-    await kv('LPUSH', `gc:${c}:log`, JSON.stringify({ amount: -amountNaira, at: new Date().toISOString(), orderRef: 'refund' }));
+    await db.insert(giftCardRedemptions).values({ code: c, amount: -amountNaira, orderRef: 'refund' });
   } catch {
     /* audit log failure is non-fatal */
   }
@@ -128,4 +112,27 @@ export function normalizeCode(code: string): string {
   const cleaned = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (/^NDII[A-Z0-9]{8}$/.test(cleaned)) return `NDII-${cleaned.slice(4, 8)}-${cleaned.slice(8)}`;
   return cleaned;
+}
+
+/** All gift cards, newest first (admin). */
+export async function listGiftCards(): Promise<GiftCard[]> {
+  const rows = await getDb().select().from(giftCards).orderBy(desc(giftCards.createdAt));
+  return rows.map((r) => ({
+    code: r.code,
+    balance: r.balance,
+    initial: r.initial,
+    createdAt: r.createdAt.toISOString(),
+    note: r.note ?? undefined,
+  }));
+}
+
+/** Redemption/refund history for one card, newest first (admin). */
+export async function listRedemptions(code: string): Promise<{ amount: number; orderRef: string | null; createdAt: string }[]> {
+  const c = normalizeCode(code);
+  const rows = await getDb()
+    .select()
+    .from(giftCardRedemptions)
+    .where(eq(giftCardRedemptions.code, c))
+    .orderBy(desc(giftCardRedemptions.createdAt));
+  return rows.map((r) => ({ amount: r.amount, orderRef: r.orderRef, createdAt: r.createdAt.toISOString() }));
 }

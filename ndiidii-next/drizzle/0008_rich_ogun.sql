@@ -1,0 +1,1 @@
+ALTER TABLE "coupons" ADD COLUMN "starts_at" timestamp;

@@ -382,7 +382,12 @@
 .scard__img {
   display: grid;
   place-items: center;
-  height: 270px;
+  /* Square — matches the Cloudinary subject-crop thumb (square), so the bottle
+     fills the frame at ANY column width. The old fixed 270px height only worked
+     in the shop grid (which has a sidebar, so cards are ~270px wide); the
+     full-width rails (related / wishlist) are wider and object-fit:cover then
+     crops the square image into a wide box, cutting the bottle. */
+  aspect-ratio: 1 / 1;
   overflow: hidden; /* never let a tall image bleed into the text below */
 }
 .scard__img .pimg {

@@ -1,0 +1,48 @@
+/* ---- Wishlist ---- */
+/* The heart is a stroke-only SVG (`fill: none` as a presentation attribute);
+   the `.is-active` class fills it via CSS (CSS `fill` wins over the attribute). */
+.scard__heart.is-active svg,
+.product__heart.is-active svg,
+.pdp__heart.is-active svg {
+  fill: currentColor;
+}
+
+.pdp__heart {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  background: none;
+  border: 0;
+  padding: 4px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.pdp__heart svg {
+  transition: fill 0.15s;
+}
+
+.wishlist {
+  padding: 48px 0;
+}
+.wishlist__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.wishlist__title {
+  font-size: 34px;
+  margin: 0;
+}
+.wishlist--empty {
+  text-align: center;
+  padding: 96px 0;
+}
+.wishlist--empty .wishlist__title {
+  margin-bottom: 12px;
+}
+.wishlist__sub {
+  color: var(--slate);
+  margin: 0 0 28px;
+}

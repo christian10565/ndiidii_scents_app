@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Ndiidii Scents — project notes
 
-Next.js 16 storefront. Google Sheet is the catalog (no DB). Repo is Cyriacus's fork; upstream is `christian10565/ndiidii_scents_app`. Work as an accepted collaborator.
+Next.js 16 storefront. Postgres (Drizzle) is the catalog + orders + gift cards; the Google Sheet is seed-only. Repo is Cyriacus's fork; upstream is `christian10565/ndiidii_scents_app`. Work as an accepted collaborator.
 
 ### Environment / host quirks (Windows + git-bash)
 - Shell is bash/MSYS, not PowerShell. `taskkill //F` gets mangled — use `MSYS_NO_PATHCONV=1 taskkill /F /PID <pid>`.
@@ -23,20 +23,16 @@ Next.js 16 storefront. Google Sheet is the catalog (no DB). Repo is Cyriacus's f
 - **`NEXT_DIST_DIR=.next-verify npx next build`** builds into a separate dist dir, so you can verify a production build (and `next start` it on another port) while the user's `next dev` keeps running untouched. Defaults to `.next` when unset.
 
 ### Data
-- Catalog: Google Sheet, read server-side via `src/lib/sheets.ts` (`readTab`). Column 0 = ID (exposed as `row.first`, NOT in `row.cells`).
+- Catalog: Postgres via `src/lib/catalog.ts` (Drizzle). The Google Sheet is seed-only (`scripts/import-catalog.ts`).
 - The curated tab's real name is `" Curated Discovery Sets"` (LEADING space). `resolveTab()` fuzzy-matches tab names from sheet metadata — use it, don't hardcode.
 - Product images rehosted on Cloudinary (cloud name `deejgpias`). `ProductImage` renders a bottle placeholder for missing images.
-- Image pipeline writes to **both** `Perfumes` and `Perfume Oils` tabs via `scripts/write-images.mjs`.
-- No user accounts. Cart is localStorage-backed (`src/lib/cart.tsx`).
-- **Known catalog issue:** `getOils()` can return perfume data instead of oil data. `/oils/[slug]` currently falls back to `getPerfume()` for slugs that exist in the perfume tab but not the oils tab. This is a workaround; the root cause in `src/lib/catalog.ts` is flagged for debugging later.
+- Image URLs are edited in the admin dashboard (`image_url` per perfume); oils never render images (copyright).
+- User accounts via Better Auth (email/password + Google OAuth, rate-limited, session cookie cache). Cart + wishlist are account-tied (Postgres `user_cart`/`user_wishlist`, `/api/me/cart` + `/api/me/wishlist`); guests fall back to localStorage; the wishlist is empty when signed out.
+- Oils are read from the oils table only — `/oils/[slug]` serves `getOils()` and every other slug 404s (no fallback to `getPerfume()`; a perfume with no tier must never be sellable as an oil).
 
-### Catalog metadata enrichment
-- `scripts/list-perfume-gaps.mjs` → `data/perfume-gaps.json`: every row missing ≥1 of the 8 descriptive fields, with row numbers.
-- `scripts/derive-scent-profiles.mjs`: fills `scent profile` **only** for rows whose sole gap is that field, derived from the sheet's own note pyramid (top ×1, heart ×2, base ×2, collapsed to a 2-family label). `--dry` to preview. This is the cheapest win — run it before any web research.
-- `scripts/write-perfume-batch.mjs data/batch_N.json`: idempotent writer. Matches on `(brand, name)`, fills blanks only, never overwrites.
-- **Duplicate rows exist.** The same `(brand, name)` can appear twice (e.g. `French Avenue | Amber Empire` at rows 814 and 936). The writer must fill *every* match — an earlier version keyed a Map by name and silently only updated the last one. Keep the array-of-matches behaviour.
-- Column writes use `'Tab'!E123`-style ranges; per-cell `batchUpdate` is reliable, whole-row writes are not.
-- Batch JSON carries `confidence` + `sources` + `flags` per row for audit; empty strings are skipped.
+### Catalog metadata — edited in the admin dashboard
+Descriptive columns are edited against Postgres via `/admin`; the sheet-enrichment
+scripts (`list-perfume-gaps`, `derive-scent-profiles`, `write-perfume-batch`) are removed.
 
 ### Researching the metadata (what actually works)
 - `web_search` / `web_extract` are Nous-managed and **fail without portal credits**. Do not assume they work.
@@ -61,6 +57,9 @@ Next.js 16 storefront. Google Sheet is the catalog (no DB). Repo is Cyriacus's f
 - **Checkout gating**: `CheckoutClient` renders incomplete sets with `x/4` and disables payment until `canCheckout()` passes.
 - **Legacy migration**: `load()` reads old `drafts`/`oils` from localStorage and converts them into `lines` so existing carts still work.
 - **Controlled qty input**: store the raw string in state, parse to number only on use (avoids uncontrolled→controlled warning on empty input).
+- **Account-tied cart/wishlist**: the provider loads from `/api/me/<feature>` when signed in (promoting a non-empty guest state into an empty account), writes localStorage always (the header badge reads localStorage via `useSyncExternalStore`, NOT the context) plus a debounced PUT when signed in. Sign-out clears localStorage via a `prevUserId` ref flipping to null. The wishlist starts empty when signed out (account-only).
+- **Login `minLength` trap**: a `minLength` on the password input applies in BOTH sign-in and sign-up modes, so a wrong short password is blocked by native validation before submit — no "Invalid email or password" error. Gate it: `minLength={mode === 'signup' ? 8 : undefined}`.
+- **Auth hardening** (rate limit, session cookie cache, password policy, indexes) lives in `src/lib/auth.ts` + migration `0013`. Recipe: skill `nextjs-app-dev` → `references/better-auth-hardening.md`.
 - **Dynamic routes** reading the sheet use `export const instant = false` (can't prerender). Routes reading searchParams need a `<Suspense>` wrapper.
 - Build lint via standalone `tsc` is slow/noisy on Next's own .d.ts files — trust `next build`, not the standalone tsc.
 
@@ -70,14 +69,30 @@ Next.js 16 storefront. Google Sheet is the catalog (no DB). Repo is Cyriacus's f
 - Order items + delivery ride on the receipt via `metadata.custom_fields` (`{display_name, variable_name, value}`).
 - **VAT 7.5%** (`VAT_RATE`) added to every order total. Discovery sets ₦40,000 (`DISCOVERY_SET_PRICE_NGN`).
 - Test card: `4084 0840 8408 4081`, any future expiry, CVV `408`.
-- **Webhook built** — `/api/paystack/webhook`: verifies `x-paystack-signature` (HMAC-SHA512 of the raw body, secret key), then on `charge.success` finalises the pending order via the shared `finalizeOrder()` in `src/lib/orders.ts` (same amount-match check the callback uses). **Not live yet**: register `https://ndiidii-scents-app.vercel.app/api/paystack/webhook` in the Paystack dashboard.
+- **Webhook built** — `/api/paystack/webhook`: verifies `x-paystack-signature` (HMAC-SHA512 of the raw body, secret key), then on `charge.success` finalises the pending order via the shared `finalizeOrder()` in `src/lib/orders.ts` (same amount-match check the callback uses). **Not live yet**: register `https://<your-domain>/api/paystack/webhook` in the Paystack dashboard.
 
-### Gift cards + order ledger (Vercel KV / Upstash Redis)
-- Env: `KV_REST_API_URL`, `KV_REST_API_TOKEN` in `.env`.
-- `src/lib/giftcard.ts`: codes `NDII-XXXX-XXXX`, balances atomic `DECRBY` (no double-spend). Upstash REST = command-array POST (`['DECRBY', key, amt]`); **`HGETALL` returns a flat `[k,v,k,v]` array** — parse manually, not as an object.
-- `src/lib/orders.ts` + `/api/orders/record`: durable order ledger in Redis (best-effort, never blocks a payment).
+### Gift cards + order ledger (Postgres)
+- `src/lib/giftcard.ts`: codes `NDII-XXXX-XXXX`, balances in `gift_cards`. Redemption is a conditional `UPDATE … WHERE balance >= amount` (atomic, no double-spend) with an audit row in `gift_card_redemptions`.
+- `src/lib/orders.ts`: a pending order is an `orders` row with `status='pending'` (written by `/api/paystack/initialize`); `finalizeOrder()` flips it to `'paid'` (shared by `/api/orders/record` + the Paystack webhook). Ledger writes are best-effort, never block a payment.
 - `/gift-cards` page: buy → Paystack → reveal code on screen (virtual only; physical not built). Checkout applies a code to deduct from the total; Paystack charges the remainder, or nothing if fully covered (button then reads "Complete Transaction"). Delivery form stays required — we still ship physical decants.
 - **Gift-card delivery gap (not built)**: the card is created only via the redirect callback (client `sessionStorage`). If the buyer closes the tab after paying, no card is issued and no email goes out — money taken, no code. Intended fix: on `charge.success` the webhook should issue the card AND email the code to the buyer ("once the paystack is a success, it sends an email to the user"). Email provider is not wired up yet — that's the blocker.
+
+### Admin dashboard (`/admin`)
+- Auth: shared `ADMIN_PASSWORD` env → signed HTTP-only cookie (`ndiidii_admin`, 7-day HMAC keyed on the password, so changing the password invalidates every session). No per-person admin accounts yet — Better Auth (already wired for the storefront) is the path if the client wants separate logins. Leave `ADMIN_PASSWORD` unset to lock everyone out.
+- Admin sections: Products, Orders, Discounts, Gift cards, Blog, Newsletter, plus a Dashboard (analytics). Products does list/search/edit/add/delete.
+- Reads/writes Postgres via `src/lib/admin-db.ts` (Drizzle). Writes go through `src/lib/admin-coerce.ts` (field whitelist + type coercion — non-numeric tier/price become null, never NaN). After a write, `revalidateTag('catalog', { expire: 0 })` makes the site re-read immediately.
+- Products admin shows ALL rows — unsellable ones too (the shop hides them via `isSellablePerfume`; the admin must be able to fix them). Tier/Category are `<select>`s; Gender is free text.
+- Oils have no editable Image field (copyright — oils never render images; `mapOils` nulls `imageUrl`).
+- Route groups: storefront moved into `src/app/(store)/` (URLs unchanged), root layout is chrome-free, so `/admin/*` has no storefront header/footer. `(store)/not-found.tsx` = branded 404 with chrome; root `not-found.tsx` = bare fallback for admin/unmatched paths.
+- Login page lives OUTSIDE `(dashboard)` so the auth gate can't redirect-loop on itself.
+- **`instant = false` is required on `admin/(dashboard)/layout.tsx`**: `verifySession()` reads `cookies()` at the layout's top level, which under `cacheComponents: true` throws "runtime data during prerendering" without it (same as `/checkout`). Don't remove it to "make admin fast" — it's a blocking auth gate, not a perf opt-out.
+
+### Database (Postgres + Drizzle — catalog migrated, sheet is now seed-only)
+- DIY backend (no Supabase). Local dev = PostgreSQL 18 (choco), `ndiidii` DB, `DATABASE_URL` in `.env` (gitignored).
+- `src/db/schema.ts` (23 tables: perfumes, oils, categories, curated_sets, curated_slots, orders, order_items, gift_cards, gift_card_redemptions, addresses, blog_posts, newsletter_subscribers, perfume_requests, coupons, site_discount, affiliates, referrals, user_cart, user_wishlist + Better Auth `user`/`session`/`account`/`verification`) + `src/db/index.ts` (lazy `getDb()`); migrations in `drizzle/`. Scripts: `npm run db:generate` / `db:migrate` / `db:studio`.
+- **`catalog.ts` now reads Postgres** — same public getters, same `use cache` + `cacheTag('catalog')` + 5-min revalidate + static-PDP contract. Admin reads/writes Postgres via `src/lib/admin-db.ts` (replaces the deleted `admin-sheet.ts`). `snapshot.ts` deleted (the sheet-fallback is obsolete).
+- **The Google Sheet is now a SEED source only.** `scripts/import-catalog.ts` reads it read-only and re-imports products + curated sets (`TRUNCATE … RESTART IDENTITY` first, so re-imports reset ids). The enrichment scripts (`scripts/write-*.mjs`, `merge-into-sheet.mjs`) and `apps-script/sync-on-edit.gs` are now obsolete — the admin dashboard is the editor.
+- Done: catalog in Postgres, Better Auth (register/login + Google OAuth + hardening), storefront `/login` + `/account`, orders + gift cards off Redis, coupons + site-wide discount, blog + newsletter + admin analytics, wishlist (account-tied), account-tied cart, PDP cross-sell rails, request-a-perfume (public form + admin), categories + CSV import + customers (dashboard complete), scent quiz (placeholder), affiliate tracking + ledger, similar-scents rail, WhatsApp button. Remaining: email wiring (Mailtrap chosen — client to create account + verify domain), email verification/reset, gift-card email delivery, order tracking (delivery-partner API), affiliate payouts (bank rails). VPS deploy adds `npm run db:migrate` before `pm2 restart ndiidii`.
 
 ### Conventions
 - Keep commit messages SHORT (user asks every time). **Ask before every `git push`** — never push autonomously.
@@ -92,22 +107,8 @@ Next.js 16 storefront. Google Sheet is the catalog (no DB). Repo is Cyriacus's f
 - Don't reintroduce a catch-all for placeholder pages; a 200 on a dead URL is a soft 404.
 - **Deleting or renaming a route file breaks the next `next build`** ("Cannot find module '../../src/app/[...x]/page.js'" from `.next/types/validator.ts`) because the dev server's generated route types are stale and `tsconfig` includes `.next/types`. Fix: `rm -rf .next/types`, hit the dev server once so it regenerates, rebuild.
 
-### Catalog snapshot (Redis) — where the fallback actually lives
-- `src/lib/snapshot.ts` dual-writes every successful sheet read: Upstash Redis key
-  `catalog:snapshot` when `KV_REST_API_URL` + `KV_REST_API_TOKEN` are set, plus
-  `data/catalog-snapshot.json` locally. **On Vercel the local write silently fails
-  (read-only FS), so Redis is the real store there.**
-- Read order: in-process `memoryCache` → Redis → local file. Redis/disk failures
-  are swallowed on purpose — a snapshot write must never break a page.
-- Verified live (Oct 2026): `PING` → PONG, `catalog:snapshot` ≈ 858KB,
-  `DBSIZE` = 16 keys. Same instance holds gift-card balances + the order ledger.
-- **Size watch:** 838KB raw → 144KB gzipped (17%). Upstash REST has a 1MB default
-  request cap and a failed `SET` is silent, so gzip+base64 before `SET` (gunzip on
-  read, fall back to the plain key) when the catalog outgrows it.
-- Unverified: whether the **Vercel project** carries those two env vars. They're in
-  the local `.env` (which is what wrote the key above). No `.vercel` dir and no
-  `vercel` CLI on this machine — check the dashboard before trusting the fallback
-  in prod.
+### Catalog snapshot (Redis) — removed
+- `snapshot.ts` was deleted; the catalog reads Postgres directly (see "Database" section). No Redis fallback.
 
 ### Performance: page weight (Oct 2026 — done, and what is still deferred)
 The catalog is `use cache`d with a 5-min window + `/api/revalidate`, so server

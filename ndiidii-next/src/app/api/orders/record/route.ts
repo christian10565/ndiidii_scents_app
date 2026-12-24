@@ -5,12 +5,12 @@ import { finalizeOrder, isConfigured } from '@/lib/orders';
  * POST /api/orders/record
  * Body: { ref }
  *
- * Finalises an order the server itself priced and parked in Redis at
+ * Finalises an order the server itself priced and parked in Postgres at
  * /api/paystack/initialize. The client contributes ONE thing: the reference.
  * Items, totals and the gift-card portion all come from the pending order, so a
  * browser can no longer invent an order or a discount.
  *
- * Best-effort on the ledger write — always 200 once verified, so a Redis hiccup
+ * Best-effort on the ledger write — always 200 once verified, so a DB hiccup
  * never blocks the customer's success screen.
  */
 export async function POST(req: NextRequest) {

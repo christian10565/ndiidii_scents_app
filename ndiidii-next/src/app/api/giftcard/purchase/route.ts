@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createGiftCard, isConfigured } from '@/lib/giftcard';
-import { recordGiftCardIssued } from '@/lib/orders';
 
 /**
  * POST /api/giftcard/purchase
  * Called after a successful Paystack payment for a gift card. Creates the
- * gift card in Redis and returns its code (shown on-screen for the buyer to
+ * gift card in Postgres and returns its code (shown on-screen for the buyer to
  * share). In a fuller setup this would be triggered by the Paystack webhook;
  * for now the client calls it right after verify returns success.
  *
@@ -27,14 +26,8 @@ export async function POST(req: NextRequest) {
   }
   try {
     const card = await createGiftCard({ amountNaira, note: body.note });
-    // Record the card in the issuance ledger (best-effort audit trail — the
-    // function swallows its own errors, so a ledger write can't fail the purchase).
-    await recordGiftCardIssued({
-      code: card.code,
-      amount: card.initial,
-      at: card.createdAt,
-      orderRef: body.orderRef,
-    });
+    // The gift_cards row itself is the issuance record (code, initial, createdAt),
+    // so there's no separate issuance ledger to write.
     return NextResponse.json({ code: card.code, balance: card.balance, initial: card.initial });
   } catch (err) {
     return NextResponse.json(

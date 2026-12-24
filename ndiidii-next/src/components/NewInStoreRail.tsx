@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { FEATURES } from '@/config/site';
-import { ChevronLeft, ChevronRight, HeartIcon } from './Icons';
+import { ChevronLeft, ChevronRight } from './Icons';
+import WishlistButton from './WishlistButton';
 import ProductImage from './ProductImage';
 import type { Perfume } from '@/lib/catalog';
 
@@ -41,9 +42,7 @@ export function NewInStoreRail({ items }: { items: Perfume[] }) {
           {items.map((p) => (
             <article className="rail__item product" key={p.id}>
               {FEATURES.wishlist && (
-                <button className="product__heart" aria-label={`Add ${p.name} to wishlist`}>
-                  <HeartIcon width={14} height={14} />
-                </button>
+                <WishlistButton className="product__heart" size={14} item={{ kind: 'perfume', slug: p.slug, name: p.name }} />
               )}
               <Link href={`/perfumes/${p.slug}`} className="product__link">
                 <div className="product__img">

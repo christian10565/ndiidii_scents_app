@@ -120,6 +120,7 @@ interface MappedBase {
 }
 
 export interface MappedPerfume extends MappedBase {
+  category: string | null;
   scentProfile: string | null;
   inspiredBy: string | null;
   topNotes: string | null;
@@ -158,6 +159,7 @@ export const mapPerfumeRow = (row: SheetRow, index: number): MappedPerfume | nul
   if (!base) return null;
   return {
     ...base,
+    category: pick(row, 'category'),
     scentProfile: pick(row, 'scentProfile'),
     inspiredBy: pick(row, 'inspiredBy'),
     topNotes: pick(row, 'topNotes'),

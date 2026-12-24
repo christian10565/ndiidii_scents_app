@@ -8,24 +8,9 @@ import { refundGiftCard, isConfigured } from '@/lib/giftcard';
  * completed (Paystack failed, user abandoned, etc.).
  *
  * Body: { code, amountNaira, reference }
+ * `reference` is accepted for API compatibility but no longer needed — the
+ * old Redis "pending holds" key is gone; the balance lives in `gift_cards`.
  */
-
-async function kv<T = unknown>(...args: (string | number)[]): Promise<T> {
-  const url = process.env.KV_REST_API_URL;
-  const token = process.env.KV_REST_API_TOKEN;
-  if (!url || !token) throw new Error('KV is not configured');
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args.map((a) => String(a))),
-  });
-  const json = await res.json();
-  if (json.error) throw new Error(json.error);
-  return json.result as T;
-}
-
-const PENDING_HOLDS_KEY = 'giftcard:pending:holds';
-
 export async function POST(req: NextRequest) {
   if (!isConfigured()) {
     return NextResponse.json({ error: 'Gift cards are not configured' }, { status: 503 });
@@ -50,15 +35,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const remaining = await refundGiftCard(code, amount);
-
-    // Clear the hold so a future successful order can reuse the reference
-    // if needed, or just to keep the holds table clean.
-    try {
-      await kv('DEL', `${PENDING_HOLDS_KEY}:${reference}`);
-    } catch {
-      /* non-fatal */
-    }
-
     return NextResponse.json({ ok: true, remaining });
   } catch (err) {
     return NextResponse.json(

@@ -38,5 +38,15 @@ export default function ProductImage({
     );
   }
 
-  return <img className="pimg" src={resolved} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
+  return (
+    <img
+      className="pimg"
+      src={resolved}
+      alt={alt}
+      loading={variant === 'full' ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={variant === 'full' ? 'high' : undefined}
+      onError={() => setFailed(true)}
+    />
+  );
 }

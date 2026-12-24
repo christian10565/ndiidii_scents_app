@@ -1,0 +1,55 @@
+/* ---- Admin list / import pages (categories, customers, import) ---- */
+.admin-page {
+  max-width: 1080px;
+}
+.admin-page__head {
+  margin-bottom: 20px;
+}
+.admin-page__head h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+}
+.admin-page__sub {
+  color: var(--slate);
+  margin: 0;
+}
+.admin-page__add {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  max-width: 520px;
+}
+.admin-input {
+  padding: 10px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+}
+.admin-page__import {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+}
+.admin-page__import textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+.admin-page__import-row {
+  display: flex;
+  gap: 10px;
+}
+.admin-page__import-actions {
+  display: flex;
+  gap: 10px;
+}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { FEATURES } from '@/config/site';
-import { HeartIcon } from './Icons';
+import WishlistButton from './WishlistButton';
 import ProductImage from './ProductImage';
 import Monogram from './Monogram';
 import { formatNaira } from '@/lib/format';
@@ -47,9 +47,10 @@ export default function ShopCard({ p }: { p: CardProduct }) {
     <article className={`scard ${soldOut ? 'is-sold-out' : ''} ${isOil ? 'scard--oil' : ''}`}>
       {!isOil && p.tier ? <span className="scard__tier serif">Tier {p.tier}</span> : null}
       {FEATURES.wishlist && (
-        <button className="scard__heart" aria-label={`Add ${p.name} to wishlist`}>
-          <HeartIcon width={22} height={22} />
-        </button>
+        <WishlistButton
+          className="scard__heart"
+          item={{ kind: isOil ? 'oil' : 'perfume', slug: p.slug, name: p.name }}
+        />
       )}
       <Link href={slugRoute} className="scard__link">
         <div className="scard__img">

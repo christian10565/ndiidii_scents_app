@@ -1,0 +1,73 @@
+/* Account / login surfaces (storefront). */
+
+.auth {
+  padding-block: 64px;
+  display: grid;
+  place-items: center;
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  border: 1px solid var(--line-light);
+  border-radius: 14px;
+  padding: 36px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth__card .eyebrow {
+  color: var(--oxblood);
+}
+.auth__card h1 {
+  font-size: 30px;
+}
+.auth__hint {
+  color: var(--slate);
+  font-size: 14px;
+}
+
+.auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.auth__field input {
+  height: 46px;
+  border: 1px solid var(--line-light);
+  border-radius: 8px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.auth__field input:focus {
+  outline: 2px solid var(--oxblood);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.auth__error {
+  color: var(--oxblood);
+  font-size: 13px;
+}
+.auth__switch {
+  font-size: 13px;
+  color: var(--slate);
+  text-decoration: underline;
+  align-self: flex-start;
+}
+.auth__switch:hover {
+  color: var(--ink);
+}
+.auth__card .btn {
+  margin-top: 4px;
+}

@@ -5,12 +5,20 @@
  * Ported from ndiidii-web/src/config/site.js.
  */
 
+// Public base URL — set NEXT_PUBLIC_SITE_URL in .env for production (sitemap, OG, canonical).
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ndiidii.com').replace(/\/+$/, '');
+export const SITE_NAME = 'Ndiidii Scents';
+
+// WhatsApp live-chat. Set NEXT_PUBLIC_WHATSAPP to override (any format — the
+// non-digits are stripped). Empty hides the floating button.
+export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP ?? '2348035816161').replace(/[^\d]/g, '');
+
 // Sections/links drawn in the mockup that are outside the agreed scope.
 // All true = identical to the mockup. Set to false to remove them from the site.
 export const FEATURES = {
   subscription: true, // nav link + "Never Run Out of Signature" section + footer link
-  wishlist: false, // hearts on product cards, header heart, footer link
-  account: false, // header account icon, footer "My Orders / Account" links
+  wishlist: true, // hearts on product cards, header heart, wishlist page
+  account: true, // header account icon, footer "My Orders / Account" links
   guide: true, // nav link + footer link
   affiliate: true, // footer link
   requestPerfume: true, // footer link
@@ -42,6 +50,7 @@ export const NAV = [
   { label: 'Oil Collection Builder', to: '/collection-builder/oils' },
   { label: 'Discovery Sets', to: '/discovery-sets' },
   { label: 'Gift Cards', to: '/gift-cards' },
+  { label: 'Blog', to: '/blog' },
 ];
 
 // Hero background lives at /public/images/hero.png (from the Home mockup).
@@ -172,6 +181,9 @@ export const FOOTER = {
       links: [
         { label: 'About', to: '/about' },
         { label: 'Contact', to: '/contact' },
+        { label: 'Scent Quiz', to: '/scent-quiz' },
+        { label: 'Request a Perfume', to: '/request-perfume' },
+        { label: 'Blog', to: '/blog' },
         { label: 'FAQ', to: '/faq' },
       ],
     },

@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { authClient } from '@/lib/auth-client';
 import {
   BOX_SIZE,
   TIER_BOX_PRICE_NGN,
@@ -87,6 +88,20 @@ function load(): CartState {
   }
 }
 
+function hasItems(c: CartState): boolean {
+  return c.lines.length > 0 || c.bottles.length > 0 || c.discovery.length > 0;
+}
+
+function pushCartToServer(data: CartState): void {
+  fetch('/api/me/cart', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data }),
+  }).catch(() => {
+    /* best-effort — a failed sync must not break the cart */
+  });
+}
+
 export interface AddLineInput {
   kind: BoxKind;
   tier?: Tier | null;
@@ -133,14 +148,47 @@ const linePrice = (kind: BoxKind, tier: Tier | null, oilType: OilCategory | null
 };
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const session = authClient.useSession();
+  const userId = session.data?.user?.id ?? null;
   const [state, setState] = useState<CartState>(EMPTY);
   const [hydrated, setHydrated] = useState(false);
+  const prevUserId = useRef<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Load the right cart for the auth state: server (signed in) or localStorage (guest).
   useEffect(() => {
-    setState(load());
-    setHydrated(true);
-  }, []);
+    if (session.isPending) return;
+    let cancelled = false;
+    (async () => {
+      const guest = load();
+      if (userId) {
+        let server: CartState | null = null;
+        try {
+          const res = await fetch('/api/me/cart', { cache: 'no-store' });
+          if (res.ok) server = ((await res.json()).cart as CartState) ?? null;
+        } catch {
+          /* fall back to the guest cart */
+        }
+        if (server && hasItems(server)) {
+          if (!cancelled) setState(server);
+        } else if (hasItems(guest)) {
+          // account empty — promote the guest cart into the account
+          if (!cancelled) setState(guest);
+          pushCartToServer(guest);
+        } else if (!cancelled) {
+          setState(EMPTY);
+        }
+      } else if (!cancelled) {
+        setState(guest);
+      }
+      if (!cancelled) setHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, session.isPending]);
 
+  // Persist on change: localStorage always (badge + other tabs), server debounced (signed in).
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -148,8 +196,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* storage full/blocked — non-fatal */
     }
+    if (userId) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => pushCartToServer(state), 400);
+    }
     window.dispatchEvent(new Event('ndiidii-cart-change'));
-  }, [state, hydrated]);
+  }, [state, hydrated, userId]);
+
+  // On sign-out, drop the in-memory + local cart so the next guest starts fresh.
+  useEffect(() => {
+    if (prevUserId.current && !userId) {
+      setState(EMPTY);
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        /* non-fatal */
+      }
+      window.dispatchEvent(new Event('ndiidii-cart-change'));
+    }
+    prevUserId.current = userId;
+  }, [userId]);
 
   /**
    * Append a complete set. The builders keep their in-progress picks in local

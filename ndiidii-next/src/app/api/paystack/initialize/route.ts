@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
 import { initializeTransaction, isLive } from '@/lib/paystack';
 import { quoteCart, PricingError } from '@/lib/pricing';
 import { savePendingOrder, isConfigured as ledgerConfigured } from '@/lib/orders';
 import { getGiftCard, redeemGiftCard, refundGiftCard, isConfigured as giftConfigured } from '@/lib/giftcard';
-import type { CartPayload } from '@/lib/quote';
+import { applyCoupon, recordCouponUse } from '@/lib/coupons';
+import { totalsOf, computeSiteDiscount, type CartPayload } from '@/lib/quote';
+import { getSiteDiscountConfig } from '@/lib/site-discount';
 
 interface Delivery {
   name?: string;
@@ -20,7 +23,7 @@ interface Delivery {
  * Body: { email, cart: { sets, bottles, discovery }, delivery, giftCode? }
  *
  * Prices are NOT accepted from the client. The cart is repriced from the
- * catalog here (`lib/pricing.ts`), a pending order is parked in Redis under the
+ * catalog here (`lib/pricing.ts`), a pending order is parked in Postgres under the
  * new reference, and only the server-computed total is charged. `orders/record`
  * later reads that pending order back instead of trusting the browser.
  *
@@ -34,6 +37,7 @@ export async function POST(req: NextRequest) {
     cart?: CartPayload;
     delivery?: Delivery;
     giftCode?: string;
+    couponCode?: string;
   };
   try {
     body = await req.json();
@@ -61,7 +65,35 @@ export async function POST(req: NextRequest) {
   }
 
   const d = body.delivery ?? {};
+  // Referral attribution — the ?ref= cookie set by <ReferralCapture>.
+  const referralCode = req.cookies.get('ndiidii_ref')?.value?.trim() || undefined;
   const reference = `ndiidii-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  // ---- Discounts (site-wide first, then coupon) — before gift card + payment ----
+  let siteDiscount = 0;
+  let siteDiscountLabel: string | null = null;
+  let couponDiscount = 0;
+  let couponCode: string | null = null;
+
+  const siteCfg = await getSiteDiscountConfig();
+  const siteD = computeSiteDiscount(siteCfg, quote.subtotal);
+  if (siteD) {
+    siteDiscount = siteD.discount;
+    siteDiscountLabel = siteD.label;
+  }
+
+  const requestedCoupon = (body.couponCode || '').trim();
+  if (requestedCoupon) {
+    const applied = await applyCoupon(requestedCoupon, quote.subtotal);
+    if (!applied.ok) {
+      return NextResponse.json({ error: applied.error }, { status: 400 });
+    }
+    couponDiscount = applied.discount;
+    couponCode = applied.code;
+  }
+
+  const totalDiscount = Math.min(siteDiscount + couponDiscount, quote.subtotal);
+  quote = { ...quote, ...totalsOf(quote.lines, totalDiscount) };
 
   // ---- Gift card (server-side, before payment) ----
   let giftCredit = 0;
@@ -92,19 +124,34 @@ export async function POST(req: NextRequest) {
   const amountNaira = Math.max(0, quote.grandTotal - giftCredit);
   const method = giftCredit > 0 ? (amountNaira > 0 ? 'mixed' : 'giftcard') : 'paystack';
 
-  // Park what we priced. Best-effort: without Redis we fall back to the old
-  // behaviour where the browser supplies the summary at callback time.
+  // Link the order to the logged-in account when one exists (guest checkout
+  // otherwise). Best-effort — a failed lookup just means a guest order.
+  let userId: string | undefined;
+  try {
+    const session = await auth.api.getSession({ headers: req.headers });
+    userId = session?.user.id;
+  } catch {
+    /* guest */
+  }
+
+  // Park what we priced (best-effort — a DB write failure must never block a payment).
   if (ledgerConfigured()) {
     try {
       await savePendingOrder({
         ref: reference,
         at: new Date().toISOString(),
         email,
+        userId,
         lines: quote.lines,
         total: quote.grandTotal,
         grandTotal: quote.grandTotal,
         delivery: d,
         giftCard: giftCode ? { code: giftCode, amount: giftCredit } : undefined,
+        discount: totalDiscount,
+        couponCode: couponCode ?? undefined,
+        siteDiscount,
+        siteDiscountLabel: siteDiscountLabel ?? undefined,
+        referralCode,
         method,
       });
     } catch {
@@ -147,8 +194,19 @@ export async function POST(req: NextRequest) {
         // lost pending-order key can still be reconciled from the dashboard.
         order_total_naira: quote.grandTotal,
         gift_card_naira: giftCredit,
+        discount_naira: totalDiscount,
+        coupon_code: couponCode,
+        site_discount_naira: siteDiscount,
+        site_discount_label: siteDiscountLabel,
       },
     });
+    if (couponCode) {
+      try {
+        await recordCouponUse(couponCode);
+      } catch {
+        /* best-effort — a failed counter must not block payment */
+      }
+    }
     return NextResponse.json({ ...result, amountNaira, quote, isLive: isLive() });
   } catch (err) {
     // Payment never started — put the gift-card money back.

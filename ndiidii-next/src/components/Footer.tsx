@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { FOOTER } from '@/config/site';
 import { InstagramIcon, TiktokIcon, YoutubeIcon } from './Icons';
 import Year from './Year';
+import NewsletterForm from './NewsletterForm';
 
 const SOCIAL_ICONS = { instagram: InstagramIcon, tiktok: TiktokIcon, youtube: YoutubeIcon };
 
@@ -21,6 +22,10 @@ export default function Footer() {
                 </a>
               );
             })}
+          </div>
+          <div className="footer__newsletter">
+            <h3 className="footer__title">Join the newsletter</h3>
+            <NewsletterForm />
           </div>
         </div>
 

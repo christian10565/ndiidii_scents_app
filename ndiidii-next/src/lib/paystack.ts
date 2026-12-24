@@ -122,3 +122,19 @@ export async function verifyTransaction(reference: string): Promise<VerifyResult
     mock: false,
   };
 }
+
+/** Refund a transaction (server-side). In mock mode this is a no-op success. */
+export async function refundTransaction(reference: string, amountNaira: number): Promise<{ ok: boolean; mock: boolean }> {
+  if (!isLive()) return { ok: true, mock: true };
+  const res = await fetch(`${PAYSTACK_BASE}/refund`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ transaction: reference, amount: toKobo(amountNaira) }),
+  });
+  const json = await res.json();
+  if (!json.status) throw new Error(json.message || 'Paystack refund failed');
+  return { ok: true, mock: false };
+}
